@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Calendario</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calendario">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#B3B4AF">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Single light theme, deliberately (palette rhode) */
+  :root{color-scheme:light}
+  :root{
+    --green:#B3B4AF;
+    --green-dark:#B3B4AF;
+    --bg:#F3F2EF;
+    --card:#FFFFFF;
+    --ink:#111111;
+    --muted:#8A8A86;
+    --line:#CFCFCB;
+    --red:#C8402A;
+    --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"Inter Tight",system-ui,-apple-system,sans-serif;overscroll-behavior:none}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+
+  .app{height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto;background:var(--bg)}
+
+  /* ---- Banda verde ---- */
+  .banner{background:var(--green);color:#fff;text-align:center;
+    padding-top:calc(10px + env(safe-area-inset-top, 0px));padding-bottom:10px;padding-left:max(20px, env(safe-area-inset-left, 0px));padding-right:max(20px, env(safe-area-inset-right, 0px));font-size:14px;line-height:1.35;letter-spacing:.01em}
+  .banner{font-size:16px;font-weight:500;cursor:pointer}
+
+  /* ---- Header ---- */
+  .header{background:#fff;height:64px;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0}
+  .logo{font-family:"Archivo Black",sans-serif;font-size:30px;letter-spacing:-.03em;line-height:1}
+  .badge{position:absolute;right:16px;width:38px;height:38px;border-radius:50%;background:var(--green-dark);
+    color:#fff;font-weight:600;font-size:18px;display:grid;place-items:center}
+
+  /* ---- Vista ---- */
+  .view{flex:1;min-height:0;display:none;flex-direction:column;padding:12px 16px 12px}
+  .view.active{display:flex}
+
+  .weekbar{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:10px;flex-shrink:0}
+  #todayW.off{background:transparent;color:var(--ink)}
+  #todayW{background:var(--ink);color:#fff;min-width:84px}
+  .label{display:flex;align-items:center;gap:8px;font-size:16px}
+  .dot-ring{width:16px;height:16px;border-radius:50%;border:1.6px dotted var(--ink)}
+  .weeknav{display:flex;gap:6px}
+  .pill{border:1.6px solid var(--ink);border-radius:999px;height:32px;min-width:32px;padding:0 12px;
+    display:inline-flex;align-items:center;justify-content:center;font-size:14px;background:transparent}
+  .pill.icon{padding:0;width:32px}
+  .pill.solid{background:var(--ink);color:#fff}
+
+  /* ---- 7 bande ---- */
+  .days{flex:1;min-height:0;display:flex;flex-direction:column;gap:7px}
+  .day{flex:1;min-height:0;display:flex;align-items:stretch;background:var(--card);border-radius:18px;
+    overflow:hidden;position:relative}
+  .day.today{outline:1.6px solid var(--ink)}
+  .day-head{width:64px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center;padding-left:14px;
+    border-right:1.4px dashed var(--line)}
+  .day-name{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .day-num{font-size:24px;font-weight:500;line-height:1.05}
+  .day.today .day-name,.day.today .day-num{color:var(--green)}
+  .day.today .day-num{font-weight:800}
+  .day-events{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;padding:0 10px;scrollbar-width:none}
+  .day-events::-webkit-scrollbar{display:none}
+  .empty{color:#B9B9B4;font-size:14px}
+  .chip{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;border:1.4px solid var(--ink);border-radius:999px;
+    padding:6px 11px;font-size:14px;white-space:nowrap;max-width:210px}
+  .chip b{font-weight:700}
+  .chip span{overflow:hidden;text-overflow:ellipsis}
+  .chip.notime{border-style:dashed}
+  .add{flex-shrink:0;width:34px;height:34px;margin:auto 10px auto 0;border-radius:50%;border:1.6px solid var(--ink);
+    display:grid;place-items:center;font-size:20px;line-height:1}
+
+  /* ---- Mese ---- */
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12px;font-weight:600;
+    color:var(--muted);letter-spacing:.06em;margin-bottom:6px;flex-shrink:0}
+  .month{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:1fr;gap:6px}
+  .mday{background:var(--card);border-radius:14px;display:flex;flex-direction:column;align-items:center;
+    justify-content:flex-start;padding-top:8px;gap:5px;font-size:17px;font-weight:500;position:relative}
+  .mday.out{background:transparent;color:#C4C4BF}
+  .mday.today{outline:1.6px solid var(--ink);color:var(--green);font-weight:800}
+  .mday .dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;max-width:34px}
+  .mday .dots i{width:6px;height:6px;border-radius:50%;background:var(--green)}
+  .mday .more{font-size:10px;color:var(--green);font-weight:700;line-height:6px}
+
+  /* ---- To do ---- */
+  .todo-title{font-size:40px;line-height:1.05;letter-spacing:-.02em;margin:8px 0 16px;font-weight:800;color:var(--green)}
+  .todo-title strong{color:var(--green);font-weight:800}
+  .todos{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+  .todo{display:flex;align-items:center;gap:14px;border:1.4px dashed #C4C4BF;border-radius:var(--radius);padding:14px 16px}
+  .todo.first{border:1.6px solid var(--ink)}
+  .check{width:28px;height:28px;border-radius:50%;border:1.6px solid var(--ink);flex-shrink:0;display:grid;place-items:center}
+  .todo.done .check{background:var(--green);border-color:var(--green);color:#fff}
+  .todo.done .todo-text{text-decoration:line-through;color:var(--muted)}
+  .todo-text{flex:1;font-size:17px;font-weight:600}
+  .del{color:var(--muted);font-size:22px;width:28px}
+  .todo-add{display:flex;gap:8px;margin-top:6px;flex-shrink:0}
+  .todo-add input{flex:1}
+
+  /* ---- Tab bar ---- */
+  .tabbar{background:#fff;flex-shrink:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+    padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom, 0px));padding-left:max(24px, env(safe-area-inset-left, 0px));padding-right:max(24px, env(safe-area-inset-right, 0px))}
+  .tab{font-size:19px;color:var(--muted);justify-self:center}
+  .tab.active{color:var(--ink);font-weight:700}
+  .mic{width:50px;height:50px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;
+    box-shadow:0 6px 16px rgba(120,121,116,.28);transition:transform .15s}
+  .mic:active{transform:scale(.94)}
+  .mic.listening{animation:pulse 1.2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(120,121,116,.5)}70%{box-shadow:0 0 0 18px rgba(120,121,116,0)}100%{box-shadow:0 0 0 0 rgba(120,121,116,0)}}
+
+  /* ---- Sheet ---- */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;max-width:520px;margin:0 auto;background:var(--bg);
+    border-radius:26px 26px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom) + 20px);
+    transform:translateY(105%);transition:transform .25s cubic-bezier(.2,.8,.2,1);z-index:11;max-height:88dvh;overflow-y:auto}
+  .sheet.open{transform:none}
+  .grab{width:40px;height:5px;border-radius:3px;background:#D3D3CF;margin:0 auto 14px}
+  .sheet h2{font-size:28px;font-weight:400;letter-spacing:-.02em;margin:4px 0 16px;line-height:1.1}
+  .sheet h2 strong{color:var(--green);font-weight:800}
+  .list{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+  .row{display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:12px 14px}
+  .row .t{font-weight:700;min-width:48px}
+  .row .x{margin-left:auto;color:var(--muted);font-size:22px;width:28px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .field label{font-size:13px;color:var(--muted)}
+  input,select{font:inherit;font-size:17px;border:1.6px solid var(--ink);border-radius:999px;padding:12px 18px;
+    background:#fff;color:var(--ink);outline:none;width:100%;-webkit-appearance:none;appearance:none}
+  input:focus,select:focus{border-color:var(--green)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .actions{display:flex;gap:10px;margin-top:8px}
+  .btn{flex:1;height:52px;border-radius:999px;border:1.6px solid var(--ink);font-size:18px}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  .heard{font-size:14px;color:var(--muted);margin:-8px 0 14px;font-style:italic}
+
+  .toast{position:fixed;left:50%;bottom:120px;transform:translate(-50%,20px);background:var(--ink);color:#fff;
+    padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;z-index:20;pointer-events:none;white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="banner" id="greeting">Buongiorno Erika</div>
+  <header class="header">
+    <div class="logo">Calendario</div>
+    <div class="badge" id="countBadge">0</div>
+  </header>
+
+  <!-- CALENDARIO -->
+  <section class="view active" id="view-cal">
+    <div class="weekbar">
+      <button class="pill icon" id="prevW" aria-label="Settimana precedente">‹</button>
+      <button class="pill" id="todayW">Oggi</button>
+      <button class="pill icon" id="nextW" aria-label="Settimana successiva">›</button>
+    </div>
+    <div class="days" id="days"></div>
+  </section>
+
+  <!-- MESE -->
+  <section class="view" id="view-month">
+    <div class="weekbar">
+      <button class="pill icon" id="prevM" aria-label="Mese precedente">‹</button>
+      <button class="pill" id="monthLabel" style="min-width:150px">Dicembre 2026</button>
+      <button class="pill icon" id="nextM" aria-label="Mese successivo">›</button>
+    </div>
+    <div class="dow"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div>
+    <div class="month" id="month"></div>
+  </section>
+
+  <!-- TO DO -->
+  <section class="view" id="view-todo">
+    <h1 class="todo-title">To do</h1>
+    <div class="todos" id="todos"></div>
+    <form class="todo-add" id="todoForm">
+      <input id="todoInput" placeholder="Aggiungi un'attività…" autocomplete="off">
+      <button class="pill solid" style="height:50px;padding:0 20px">Aggiungi</button>
+    </form>
+  </section>
+
+  <nav class="tabbar">
+    <button class="tab active" data-tab="cal" id="monthTab">Dicembre</button>
+    <button class="mic" id="mic" aria-label="Detta a voce">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5"/></svg>
+    </button>
+    <button class="tab" data-tab="todo">To do</button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <h2 id="sheetTitle"></h2>
+  <div class="heard" id="heard" hidden></div>
+  <div class="list" id="sheetList"></div>
+  <form id="evForm">
+    <div class="field"><label>Impegno</label><input id="evTitle" placeholder="Es. Dentista" autocomplete="off" required></div>
+    <div class="two">
+      <div class="field"><label>Giorno</label><select id="evDay"></select></div>
+      <div class="field"><label>Orario (facoltativo)</label><input id="evTime" inputmode="numeric" placeholder="es. 15:30" maxlength="5" autocomplete="off"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="cancel">Annulla</button>
+      <button class="btn primary">Salva</button>
+    </div>
+  </form>
+</div>
+<div class="scrim" id="nameScrim"></div>
+<div class="sheet" id="nameSheet">
+  <div class="grab"></div>
+  <h2>Ciao! <strong>Come ti chiami?</strong></h2>
+  <form id="nameForm">
+    <div class="field"><label for="nameInput">Il tuo nome</label><input id="nameInput" placeholder="Es. Erika" autocomplete="given-name" required></div>
+    <div class="actions"><button class="btn primary">Inizia</button></div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const DAYS = ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'];
+const MONTHS = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+
+/* ---------- Stato & storage ---------- */
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+let events = load('cal.events', {});   // { 'YYYY-MM-DD': [{id,title,time}] }
+let todos  = load('cal.todos', []);    // [{id,text,done}]
+let weekOffset = 0, tab = 'cal', sheetDate = null, monthOffset = 0;
+let NAME = load('cal.name', '');
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+const key = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const monday = (off=0) => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate() - ((d.getDay()+6)%7) + off*7); return d; };
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const fromKey = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y,m-1,d); };
+const uid = () => Math.random().toString(36).slice(2,9);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sortEv = a => a.sort((x,y) => (x.time||'99') .localeCompare(y.time||'99'));
+
+/* ---------- Render calendario ---------- */
+function renderWeek(){
+  const start = monday(weekOffset), today = key(new Date());
+  const end = addDays(start,6);
+  $('#todayW').classList.toggle('off', weekOffset !== 0);
+  $('#todayW').textContent = weekOffset === 0 ? 'Oggi'
+    : `${start.getDate()}${start.getMonth()!==end.getMonth()?' '+MONTHS[start.getMonth()].slice(0,3):''} – ${end.getDate()} ${MONTHS[end.getMonth()].slice(0,3)}`;
+  // Mese mostrato = mese del giovedì della settimana (quello che "contiene" la settimana)
+  $('#monthTab').textContent = cap(MONTHS[addDays(start,3).getMonth()]);
+  $('#days').innerHTML = DAYS.map((name,i) => {
+    const d = addDays(start,i), k = key(d), list = sortEv([...(events[k]||[])]);
+    const chips = list.length ? list.map(e =>
+      `<span class="chip ${e.time?'':'notime'}">${e.time?`<b>${e.time}</b>`:''}<span>${esc(e.title)}</span></span>`).join('')
+      : `<span class="empty">Libero</span>`;
+    return `<div class="day ${k===today?'today':''}" data-k="${k}">
+      <div class="day-head"><div class="day-name">${name.slice(0,3)}</div><div class="day-num">${d.getDate()}</div></div>
+      <div class="day-events">${chips}</div>
+      <button class="add" data-add="${k}" aria-label="Aggiungi a ${name}">+</button>
+    </div>`;
+  }).join('');
+  const n = DAYS.reduce((s,_,i)=> s + (events[key(addDays(start,i))]||[]).length, 0);
+  if (tab==='cal') $('#countBadge').textContent = n;
+}
+
+$('#days').addEventListener('click', e => {
+  const add = e.target.closest('[data-add]');
+  if (add) return openSheet(add.dataset.add, {focus:true});
+  const day = e.target.closest('.day');
+  if (day) openSheet(day.dataset.k);
+});
+$('#prevW').onclick = () => { weekOffset--; renderWeek(); };
+$('#nextW').onclick = () => { weekOffset++; renderWeek(); };
+$('#todayW').onclick = () => { weekOffset = 0; renderWeek(); };
+
+/* ---------- Sheet giorno / nuovo impegno ---------- */
+function openSheet(k, {title='', time='', heard='', focus=false} = {}){
+  sheetDate = k;
+  const d = fromKey(k);
+  $('#sheetTitle').innerHTML = `${DAYS[(d.getDay()+6)%7]} <strong>${d.getDate()} ${MONTHS[d.getMonth()]}</strong>`;
+  // Select giorno: i 7 giorni della settimana di quella data
+  const mon = addDays(d, -((d.getDay()+6)%7));
+  $('#evDay').innerHTML = DAYS.map((n,i)=>{ const x = addDays(mon,i), kk = key(x);
+    return `<option value="${kk}" ${kk===k?'selected':''}>${n.slice(0,3)} ${x.getDate()}</option>`; }).join('');
+  $('#evTitle').value = title; $('#evTime').value = time;
+  $('#heard').hidden = !heard; $('#heard').textContent = heard ? `“${heard}”` : '';
+  renderSheetList();
+  $('#scrim').classList.add('open'); $('#sheet').classList.add('open');
+  if (focus) setTimeout(()=>$('#evTitle').focus(), 250);
+}
+function renderSheetList(){
+  const list = sortEv([...(events[sheetDate]||[])]);
+  $('#sheetList').innerHTML = list.map(e =>
+    `<div class="row"><span class="t">${e.time||'—'}</span><span>${esc(e.title)}</span><button class="x" data-del="${e.id}" aria-label="Elimina">×</button></div>`).join('');
+}
+function closeSheet(){ $('#scrim').classList.remove('open'); $('#sheet').classList.remove('open'); document.activeElement?.blur(); }
+$('#scrim').onclick = closeSheet; $('#cancel').onclick = closeSheet;
+$('#sheetList').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  events[sheetDate] = (events[sheetDate]||[]).filter(x => x.id !== b.dataset.del);
+  save('cal.events', events); renderSheetList(); tab==='month' ? renderMonth() : renderWeek();
+});
+
+// Orario digitato liberamente: "930" → 09:30, "15" → 15:00, "9.15" → 09:15
+function normTime(v){
+  v = (v||'').trim().replace(/[.,h ]/g,':'); if (!v) return '';
+  let h, m = 0;
+  if (v.includes(':')) [h,m] = v.split(':').map(Number);
+  else if (v.length <= 2) h = +v;
+  else { h = +v.slice(0, v.length-2); m = +v.slice(-2); }
+  if (isNaN(h)||isNaN(m)||h>23||m>59) return null;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+$('#evTime').addEventListener('input', e => { e.target.value = e.target.value.replace(/[^0-9:.]/g,''); });
+$('#evForm').onsubmit = e => {
+  e.preventDefault();
+  const title = $('#evTitle').value.trim(); if (!title) return;
+  const time = normTime($('#evTime').value);
+  if (time === null) { toast('Orario non valido'); return; }
+  const k = $('#evDay').value;
+  (events[k] ||= []).push({id:uid(), title, time});
+  save('cal.events', events);
+  tab==='month' ? renderMonth() : renderWeek(); closeSheet(); toast('Impegno salvato');
+};
+
+/* ---------- To do ---------- */
+function renderTodos(){
+  const el = $('#todos');
+  el.innerHTML = todos.length ? todos.map((t,i)=>
+    `<div class="todo ${i===0?'first':''} ${t.done?'done':''}" data-id="${t.id}">
+      <button class="check" data-toggle aria-label="Completa">${t.done?'✓':''}</button>
+      <span class="todo-text">${esc(t.text)}</span>
+      <button class="del" data-rm aria-label="Elimina">×</button></div>`).join('')
+    : `<p class="empty" style="font-size:17px">Niente da fare: aggiungi qualcosa o dettalo col microfono.</p>`;
+  if (tab==='todo') $('#countBadge').textContent = todos.filter(t=>!t.done).length;
+}
+$('#todos').addEventListener('click', e => {
+  const row = e.target.closest('.todo'); if (!row) return;
+  const t = todos.find(x=>x.id===row.dataset.id);
+  if (e.target.closest('[data-toggle]')) t.done = !t.done;
+  else if (e.target.closest('[data-rm]')) todos = todos.filter(x=>x!==t);
+  else return;
+  save('cal.todos', todos); renderTodos();
+});
+function addTodo(text){ text = text.trim(); if (!text) return;
+  todos.unshift({id:uid(), text: text[0].toUpperCase()+text.slice(1), done:false});
+  save('cal.todos', todos); renderTodos(); }
+$('#todoForm').onsubmit = e => { e.preventDefault(); addTodo($('#todoInput').value); $('#todoInput').value=''; };
+
+/* ---------- Vista mese ---------- */
+function renderMonth(){
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+  const y = first.getFullYear(), m = first.getMonth();
+  $('#monthLabel').textContent = `${cap(MONTHS[m])} ${y}`;
+  $('#monthTab').textContent = cap(MONTHS[m]);
+  const lead = (first.getDay()+6)%7, days = new Date(y, m+1, 0).getDate();
+  const total = Math.ceil((lead + days)/7)*7, today = key(new Date());
+  let html = '', count = 0;
+  for (let i=0;i<total;i++){
+    const d = new Date(y, m, 1 - lead + i), k = key(d), out = d.getMonth()!==m;
+    const n = (events[k]||[]).length; if (!out) count += n;
+    const dots = n ? `<span class="dots">${'<i></i>'.repeat(Math.min(n,3))}</span>${n>3?`<span class="more">+${n-3}</span>`:''}` : '';
+    html += `<button class="mday ${out?'out':''} ${k===today?'today':''}" data-k="${k}">${d.getDate()}${dots}</button>`;
+  }
+  $('#month').innerHTML = html;
+  $('#countBadge').textContent = count;
+}
+$('#prevM').onclick = () => { monthOffset--; renderMonth(); };
+$('#nextM').onclick = () => { monthOffset++; renderMonth(); };
+$('#monthLabel').onclick = () => { monthOffset = 0; renderMonth(); };
+$('#month').addEventListener('click', e => {
+  const b = e.target.closest('.mday'); if (!b) return;
+  goToWeekOf(fromKey(b.dataset.k)); show('cal');
+});
+function goToWeekOf(d){
+  const mon = addDays(d, -((d.getDay()+6)%7));
+  weekOffset = Math.round((mon - monday(0)) / 864e5 / 7);
+}
+
+/* ---------- Tab ----------
+   Sinistra (nome del mese): dalla settimana apre il mese intero; dal mese o dai To do torna alla settimana. */
+function show(view){
+  tab = view;
+  $('#monthTab').classList.toggle('active', view!=='todo');
+  document.querySelector('[data-tab=todo]').classList.toggle('active', view==='todo');
+  ['cal','month','todo'].forEach(v => $('#view-'+v).classList.toggle('active', v===view));
+  if (view==='cal') renderWeek();
+  else if (view==='month') renderMonth();
+  else { renderTodos(); $('#monthTab').textContent = cap(MONTHS[addDays(monday(weekOffset),3).getMonth()]); }
+}
+$('#monthTab').onclick = () => {
+  if (tab === 'cal') {
+    const thu = addDays(monday(weekOffset),3), now = new Date();
+    monthOffset = (thu.getFullYear()-now.getFullYear())*12 + thu.getMonth()-now.getMonth();
+    show('month');
+  } else show('cal');
+};
+document.querySelector('[data-tab=todo]').onclick = () => show('todo');
+
+/* ---------- Saluto ---------- */
+function greet(){
+  const h = new Date().getHours();
+  const g = h >= 5 && h < 13 ? 'Buongiorno' : h >= 13 && h < 18 ? 'Buon pomeriggio' : 'Buonasera';
+  $('#greeting').textContent = NAME ? `${g} ${NAME}` : g;
+}
+greet(); setInterval(greet, 60000);
+// Nome: chiesto al primo accesso, modificabile toccando la banda in alto
+function askName(){ $('#nameInput').value = NAME; $('#nameScrim').classList.add('open'); $('#nameSheet').classList.add('open'); setTimeout(()=>$('#nameInput').focus(), 250); }
+$('#greeting').onclick = askName;
+$('#nameForm').onsubmit = e => { e.preventDefault(); const v = $('#nameInput').value.trim(); if (!v) return;
+  NAME = cap(v); save('cal.name', NAME); greet();
+  $('#nameScrim').classList.remove('open'); $('#nameSheet').classList.remove('open'); document.activeElement?.blur(); };
+if (!NAME) askName();
+
+/* ---------- Dettatura vocale ---------- */
+const NUM = {una:1,uno:1,un:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,undici:11,dodici:12,
+  tredici:13,quattordici:14,quindici:15,sedici:16,diciassette:17,diciotto:18,diciannove:19,venti:20,ventuno:21,ventidue:22,ventitre:23,'ventitré':23,mezzogiorno:12,mezzanotte:0};
+const DAYRX = [/luned[iì]/,/marted[iì]/,/mercoled[iì]/,/gioved[iì]/,/venerd[iì]/,/sabato/,/domenica/];
+
+function parseSpeech(raw){
+  let s = ' ' + raw.toLowerCase() + ' ';
+  const start = monday(weekOffset), today = new Date(); today.setHours(0,0,0,0);
+  let date = weekOffset===0 ? today : start;
+
+  // Giorno
+  if (/\bdopodomani\b/.test(s)) { date = addDays(today,2); s = s.replace(/\bdopodomani\b/,' '); }
+  else if (/\bdomani\b/.test(s)) { date = addDays(today,1); s = s.replace(/\bdomani\b/,' '); }
+  else if (/\boggi\b/.test(s)) { date = today; s = s.replace(/\boggi\b/,' '); }
+  else DAYRX.some((rx,i) => { if (rx.test(s)) {
+      const next = /prossim/.test(s);
+      date = addDays(start, i + (next ? 7 : 0));
+      s = s.replace(new RegExp('(\\b(il|la|di|per)\\s+)?'+rx.source+'(\\s+prossim[oa])?'),' ').replace(/\bprossim[oa]\b/,' ');
+      return true; } });
+
+  // Orario
+  let time = '';
+  const w = '(\\d{1,2}|' + Object.keys(NUM).join('|') + ')';
+  const rx = new RegExp('\\b(?:alle|all\'|alla|ore|per le|verso le|dalle)?\\s*' + w +
+     '(?:\\s*(?::|\\.|e)\\s*(mezza|mezzo|un quarto|quarto|tre quarti|\\d{1,2}))?(?:\\s+(?:del|di)\\s+(mattina|pomeriggio|sera|notte))?\\b');
+  const trig = new RegExp('\\b(alle|all\'|alla|ore|per le|verso le|dalle|mezzogiorno|mezzanotte)\\b|\\d{1,2}[:.]\\d{2}');
+  if (trig.test(s)) {
+    const sub = s.slice(s.search(trig));
+    const m = sub.match(rx);
+    if (m) {
+      let h = isNaN(m[1]) ? NUM[m[1]] : +m[1], mm = 0;
+      const q = m[2];
+      if (q) mm = q==='mezza'||q==='mezzo' ? 30 : q==='un quarto'||q==='quarto' ? 15 : q==='tre quarti' ? 45 : +q;
+      const p = m[3];
+      if ((p==='pomeriggio'||p==='sera') && h < 12) h += 12;
+      else if (!p && h>=1 && h<=7 && !/^0/.test(m[1])) h += 12;  // "alle 3" → 15:00
+      if (h<=23 && mm<=59) {
+        time = `${String(h).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+        s = s.replace(m[0].trim(), ' ');
+      }
+    }
+  }
+  // Pulizia testo
+  let title = s.replace(/\b(aggiungi|ricordami( di)?|segna|metti|inserisci|appuntamento:?|impegno:?|alle|ore|il|di)\s*$/,'')
+    .replace(/^\s*(aggiungi|ricordami di|ricordami|segna|metti|inserisci|ho|devo)\b/,'')
+    .replace(/\s+/g,' ').trim().replace(/^(un |una |l'|il |lo |la )?(appuntamento|impegno)\s*(con|dal|dalla|da)?\s*/i, (m0,a,b,c)=> c ? c+' ' : '')
+    .replace(/^[,.\s]+|[,.\s]+$/g,'');
+  // Ripristina le maiuscole originali (nomi propri)
+  const orig = {}; raw.split(/\s+/).forEach(w => orig[w.toLowerCase()] = w);
+  title = title.split(' ').map(w => orig[w] || w).join(' ');
+  if (title) title = title[0].toUpperCase() + title.slice(1);
+  return { k: key(date), time, title };
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, dict = null, buf = '';
+const setListening = on => { listening = on; $('#mic').classList.toggle('listening', on); };
+// Dettatura di Claude (quando l'app è aperta come Artifact su claude.ai)
+window.claude?.use?.('dictation').then(d => {
+  if (!d) return; dict = d;
+  d.onFinal(({text}) => { buf += ' ' + text; });
+  d.onState(({state}) => {
+    if (state === 'listening') { setListening(true); toast('Ti ascolto…'); }
+    else if (state === 'idle') { setListening(false); const t = buf.trim(); buf = ''; if (t) handleSpeech(t); }
+  });
+}).catch(() => {});
+$('#mic').onclick = () => {
+  if (dict) {
+    if (listening) { dict.stop().catch(()=>{}); return; }
+    buf = '';
+    dict.start().catch(e => toast(e?.code === 'not_granted' ? 'Microfono non consentito: scrivi l’impegno a mano' : 'Non ho capito, riprova'));
+    return;
+  }
+  if (!SR) { toast('Dettatura non disponibile qui: scrivi a mano'); return; }
+  if (listening) { rec.stop(); return; }
+  rec = new SR(); rec.lang = 'it-IT'; rec.interimResults = false; rec.maxAlternatives = 1;
+  rec.onstart = () => { setListening(true); toast('Ti ascolto…'); };
+  rec.onend = () => setListening(false);
+  rec.onerror = e => toast(e.error==='not-allowed' ? 'Consenti l’uso del microfono' : 'Non ho capito, riprova');
+  rec.onresult = e => handleSpeech(e.results[0][0].transcript);
+  try { rec.start(); } catch { toast('Dettatura non disponibile qui: scrivi a mano'); }
+};
+function handleSpeech(text){
+  if (tab === 'todo') { addTodo(text.replace(/^\s*(aggiungi|devo|ricordami di)\s+/i,'')); toast('Aggiunto ai To do'); return; }
+  const p = parseSpeech(text);
+  // Porta la settimana su quella del giorno dettato
+  goToWeekOf(fromKey(p.k)); if (tab !== 'cal') show('cal'); else renderWeek();
+  openSheet(p.k, { title: p.title, time: p.time, heard: text });
+}
+
+/* ---------- Toast ---------- */
+let tt; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),1800); }
+
+window.__parse = parseSpeech; // per test
+renderWeek(); renderTodos();
+</script>
+</body>
+</html>
