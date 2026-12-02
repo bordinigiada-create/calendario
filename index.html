@@ -399,6 +399,7 @@ function goToWeekOf(d){
    Sinistra (nome del mese): dalla settimana apre il mese intero; dal mese o dai To do torna alla settimana. */
 function show(view){
   tab = view;
+  document.querySelector('.logo').textContent = view==='todo' ? 'To do' : 'Calendario';
   $('#monthTab').classList.toggle('active', view!=='todo');
   document.querySelector('[data-tab=todo]').classList.toggle('active', view==='todo');
   ['cal','month','todo'].forEach(v => $('#view-'+v).classList.toggle('active', v===view));
