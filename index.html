@@ -43,8 +43,13 @@
   /* ---- Header ---- */
   .header{background:#fff;height:64px;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0}
   .logo{font-family:"Archivo Black",sans-serif;font-size:30px;letter-spacing:-.03em;line-height:1}
-  .badge{position:absolute;right:16px;width:38px;height:38px;border-radius:50%;background:var(--green-dark);
-    color:#fff;font-weight:600;font-size:18px;display:grid;place-items:center}
+  .header{z-index:5}
+  .badge{position:absolute;right:16px;width:38px;height:38px;border-radius:50%;background:var(--green-dark)}
+  .palette{position:absolute;top:58px;right:8px;display:flex;gap:12px;background:#fff;border-radius:999px;
+    padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+  .palette[hidden]{display:none}
+  .swatch{width:38px;height:38px;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 3px #fff}
+  .swatch.on{border-color:var(--ink)}
 
   /* ---- Vista ---- */
   .view{flex:1;min-height:0;display:none;flex-direction:column;padding:12px 16px 12px}
@@ -156,7 +161,11 @@
   <div class="banner" id="greeting">Buongiorno Erika</div>
   <header class="header">
     <div class="logo">Calendario</div>
-    <div class="badge" id="countBadge">0</div>
+    <button class="badge" id="colorBtn" aria-label="Cambia colore"></button>
+    <div class="palette" id="palette" hidden>
+      <button class="swatch" data-color="#B3B4AF" style="background:#B3B4AF" aria-label="Grigio"></button>
+      <button class="swatch" data-color="#CDA7A9" style="background:#CDA7A9" aria-label="Rosa"></button>
+    </div>
   </header>
 
   <!-- CALENDARIO -->
@@ -271,7 +280,6 @@ function renderWeek(){
     </div>`;
   }).join('');
   const n = DAYS.reduce((s,_,i)=> s + (events[key(addDays(start,i))]||[]).length, 0);
-  if (tab==='cal') $('#countBadge').textContent = n;
 }
 
 $('#days').addEventListener('click', e => {
@@ -343,7 +351,6 @@ function renderTodos(){
       <span class="todo-text">${esc(t.text)}</span>
       <button class="del" data-rm aria-label="Elimina">×</button></div>`).join('')
     : `<p class="empty" style="font-size:17px">Niente da fare: aggiungi qualcosa o dettalo col microfono.</p>`;
-  if (tab==='todo') $('#countBadge').textContent = todos.filter(t=>!t.done).length;
 }
 $('#todos').addEventListener('click', e => {
   const row = e.target.closest('.todo'); if (!row) return;
@@ -375,7 +382,6 @@ function renderMonth(){
     html += `<button class="mday ${out?'out':''} ${k===today?'today':''}" data-k="${k}">${d.getDate()}${dots}</button>`;
   }
   $('#month').innerHTML = html;
-  $('#countBadge').textContent = count;
 }
 $('#prevM').onclick = () => { monthOffset--; renderMonth(); };
 $('#nextM').onclick = () => { monthOffset++; renderMonth(); };
@@ -408,6 +414,21 @@ $('#monthTab').onclick = () => {
   } else show('cal');
 };
 document.querySelector('[data-tab=todo]').onclick = () => show('todo');
+
+/* ---------- Colore (pallino in alto a destra) ---------- */
+function setColor(c){
+  document.documentElement.style.setProperty('--green', c);
+  document.documentElement.style.setProperty('--green-dark', c);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', c);
+  document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b.dataset.color === c));
+}
+setColor(load('cal.color', '#CDA7A9'));
+$('#colorBtn').onclick = e => { e.stopPropagation(); $('#palette').hidden = !$('#palette').hidden; };
+$('#palette').addEventListener('click', e => {
+  const b = e.target.closest('.swatch'); if (!b) return;
+  setColor(b.dataset.color); save('cal.color', b.dataset.color); $('#palette').hidden = true;
+});
+document.addEventListener('click', e => { if (!e.target.closest('#palette')) $('#palette').hidden = true; });
 
 /* ---------- Saluto ---------- */
 function greet(){
